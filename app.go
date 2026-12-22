@@ -370,9 +370,9 @@ func (a *app) form(title, help string, build func(f *ginput.Form)) (map[string]s
 	if help == "" {
 		help = tr("Enter on the last field: accept")
 	}
-	f := ginput.NewForm().WithInput(in).WithOutput(a.t.out).WithMessages(formMessages()).
+	f := ginput.NewForm().WithInput(in).WithOutput(a.t.out).WithMessages(formMessages()).WithEscCancel().
 		WithHeader(title).WithHeaderColor(ginput.ColorBold).
-		WithFooter(help + "  ·  " + tr("Tab ↑ ↓: other fields  ·  Ctrl-C: cancel")).WithFooterColor("\033[2m").
+		WithFooter(help + "  ·  " + tr("Tab ↑ ↓: other fields  ·  Esc: cancel")).WithFooterColor("\033[2m").
 		WithStatusColor(ginput.ColorYellow).WithOffsetX(1).WithLabelColor(ginput.ColorCyan)
 	build(f)
 	a.prev = nil

@@ -36,12 +36,12 @@ Gestiona una base de dades goisam. Si no es dona cap fitxer, el demana.
 	"Yes":                             "Sí",
 	"No":                              "No",
 	"Enter on the last field: accept": "Retorn a l'últim camp: accepta",
-	"Tab ↑ ↓: other fields  ·  Ctrl-C: cancel": "Tab ↑ ↓: altres camps  ·  Ctrl-C: cancel·la",
-	"This field is required":                   "Aquest camp és obligatori",
-	"The folder does not exist":                "La carpeta no existeix",
-	"This cannot be undone.":                   "No es pot desfer.",
-	"Type %s to confirm: ":                     "Escriviu %s per confirmar-ho: ",
-	"It is not the same name":                  "No és el mateix nom",
+	"Tab ↑ ↓: other fields  ·  Esc: cancel": "Tab ↑ ↓: altres camps  ·  Esc: cancel·la",
+	"This field is required":                "Aquest camp és obligatori",
+	"The folder does not exist":             "La carpeta no existeix",
+	"This cannot be undone.":                "No es pot desfer.",
+	"Type %s to confirm: ":                  "Escriviu %s per confirmar-ho: ",
+	"It is not the same name":               "No és el mateix nom",
 
 	// Errors
 	"There is already a record in %s with %s":                                    "Ja hi ha un registre a %s amb %s",

@@ -48,7 +48,7 @@ Sense cap fitxer, comença amb un menú per obrir-ne un, fer-ne un de nou o rest
 ## Tecles
 
 `?` mostra les de cada pantalla. A totes, `Esc` torna enrere, `F5` torna a llegir les dades
-i `q` surt. Als formularis, `Ctrl-C` cancel·la.
+i `q` surt. Als formularis, `Esc` cancel·la, o tanca la llista si n'hi ha una d'oberta.
 
 | Taules | | Registres | |
 |---|---|---|---|
