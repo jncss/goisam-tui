@@ -1,5 +1,5 @@
-github.com/jncss/ginput v0.10.0 h1:kgwMnMvzyiwMHTlb5tjTxRvlSBYzYYC/hwlM6nDT72o=
-github.com/jncss/ginput v0.10.0/go.mod h1:f8Ga2nsH4O4MA5Q02CtZ/DxqkbjqyEyj1t2FpxStiP8=
+github.com/jncss/ginput v0.11.0 h1:wbAxtok4OC0C4rIDR6czzzyjcXNAUoPyF59P2TNVeqQ=
+github.com/jncss/ginput v0.11.0/go.mod h1:f8Ga2nsH4O4MA5Q02CtZ/DxqkbjqyEyj1t2FpxStiP8=
 github.com/jncss/goisam v0.16.0 h1:tMjpGM00K/Blfbd0w2m0GQ2M8mQC3pFb4rGoU6tnEl0=
 github.com/jncss/goisam v0.16.0/go.mod h1:6ffg+4NatFHJx1JvPfxXEFh0Q5WI3PBAb7LtoWj6Wzk=
 golang.org/x/sys v0.18.0 h1:DBdB3niSjOA/O0blCZBqDefyWNYveAYMNF1Wum0DYQ4=

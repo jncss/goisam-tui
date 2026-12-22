@@ -120,6 +120,35 @@ func TestEditRecord(t *testing.T) {
 	}
 }
 
+// Esc asks before it discards what has been written, but only if there is something.
+func TestEscInForms(t *testing.T) {
+	t.Parallel()
+	const warning = "There are changes: press Esc again to discard them"
+	s := start(t, &app{}, newLibrary(t))
+	s.see("authors")
+	s.press("enter", "e")
+	s.see("Edit a record of authors")
+	s.press("esc")
+	s.see("records: 3", "!Edit a record", "!"+warning)
+	s.press("e")
+	s.see("Edit a record of authors")
+	s.press("X", "esc")
+	s.see(warning, "Edit a record of authors")
+	s.press("Y")
+	s.see("RodoredaXY", "!"+warning)
+	s.press("esc")
+	s.see(warning)
+	s.press("esc")
+	s.see("records: 3", "Rodoreda", "!RodoredaX", "!Edit a record")
+	s.press("esc")
+	s.see("authors", "books")
+	s.press("d") // here what is written is only to confirm
+	s.see("Type authors to confirm")
+	s.press("auth", "esc")
+	s.see("books", "!to confirm", "!"+warning)
+	s.quit()
+}
+
 // A text with line breaks and escape sequences is shown without sending them to
 // the terminal (see session.Write), and is only changed where it is edited.
 func TestSpecialText(t *testing.T) {
@@ -271,6 +300,8 @@ func TestTables(t *testing.T) {
 	s.see("Reference of the field size")
 	s.press(" ", "down", "enter", "enter", "enter")
 	s.see("First add an index that begins with this field")
+	s.press("esc")
+	s.see("There are changes: press Esc again to discard them")
 	s.press("esc", "i")
 	s.see("Add an index", "Fields: size")
 	s.press(" desc", "enter", "enter", "enter")

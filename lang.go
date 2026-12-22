@@ -58,6 +58,7 @@ func formMessages() ginput.Messages {
 		Required: tr("This field is required"),
 		File:     tr("The file does not exist"),
 		Folder:   tr("The folder does not exist"),
+		Discard:  tr("There are changes: press Esc again to discard them"),
 		Yes:      tr("Yes"),
 		No:       tr("No"),
 	}

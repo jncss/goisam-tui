@@ -49,6 +49,7 @@ Without a file, it starts with a menu to open one, make a new one or restore a b
 
 `?` shows those of each screen. In all of them, `Esc` goes back, `F5` reads the data again
 and `q` quits. In the forms, `Esc` cancels, or closes the list if there is one open.
+If something has changed, it asks for a second `Esc` before discarding it.
 
 | Tables | | Records | |
 |---|---|---|---|

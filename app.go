@@ -350,8 +350,16 @@ func (a *app) ask(format string, args ...any) error {
 }
 
 // form shows a form of ginput on the whole screen. build adds the fields. If the
-// user cancels it, it returns errCancel.
+// user cancels it, it returns errCancel. Esc asks before discarding changes.
 func (a *app) form(title, help string, build func(f *ginput.Form)) (map[string]string, error) {
+	return a.showForm(title, help, func(f *ginput.Form) {
+		f.WithEscConfirm()
+		build(f)
+	})
+}
+
+// showForm is form, but Esc cancels at once.
+func (a *app) showForm(title, help string, build func(f *ginput.Form)) (map[string]string, error) {
 	for a.t.reading { // the key would be taken from the form
 		a.say("Press a key to go on")
 		a.draw()
@@ -386,8 +394,9 @@ func (a *app) form(title, help string, build func(f *ginput.Form)) (map[string]s
 }
 
 // confirmName makes the user type a name before something that cannot be undone.
+// There is nothing to lose in it, so Esc does not ask.
 func (a *app) confirmName(title, name string) error {
-	_, err := a.form(title, "", func(f *ginput.Form) {
+	_, err := a.showForm(title, "", func(f *ginput.Form) {
 		f.Add("name", ginput.New(200).WithPrompt(tr("Type %s to confirm: ", clean(name))))
 		f.WithRules("name", ginput.Check(func(v string) error {
 			if v != clean(name) {
