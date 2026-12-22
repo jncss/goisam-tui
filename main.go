@@ -1,0 +1,66 @@
+// The goisam-tui command manages goisam databases in a full-screen terminal
+// application: it shows and edits the records, the tables and their definition,
+// and checks, copies, exports and imports the files.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
+
+func run(args []string, stderr io.Writer) int {
+	setLanguage(environmentLanguage())
+	fs := flag.NewFlagSet("goisam-tui", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	readOnly := fs.Bool("ro", false, "")
+	lang := fs.String("lang", "", "")
+	err := fs.Parse(args)
+	if *lang != "" && !setLanguage(*lang) && err == nil {
+		err = errors.New(tr("the languages are %s", "en, ca"))
+	}
+	if err == nil && fs.NArg() > 1 {
+		err = errors.New(tr("only one file can be opened"))
+	}
+	if err != nil {
+		if !errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintf(stderr, "goisam-tui: %v\n\n", err)
+		}
+		fmt.Fprintln(stderr, translate(usage))
+		return 2
+	}
+
+	t, err := newTerminal()
+	if err != nil {
+		fmt.Fprintln(stderr, "goisam-tui:", err)
+		return 1
+	}
+	defer t.restore()
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		<-stop
+		t.restore() // what was committed is safe in the file
+		os.Exit(1)
+	}()
+
+	a := &app{t: t, readOnly: *readOnly}
+	if err := a.run(fs.Arg(0)); err != nil {
+		t.restore()
+		fmt.Fprintln(stderr, "goisam-tui:", err)
+		return 1
+	}
+	return 0
+}
+
+const usage = `Usage: goisam-tui [-ro] [-lang en|ca] [file]
+
+Manages a goisam database. Without a file, it asks for it.
+  -ro     opens it only for reading
+  -lang   language of the application (by default, that of the system)`

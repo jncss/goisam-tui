@@ -1,0 +1,7 @@
+/goisam-tui
+*.exe
+*.test
+*.out
+*.db
+*.db.gz
+*-readers
