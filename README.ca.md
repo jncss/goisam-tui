@@ -1,5 +1,7 @@
 # goisam-tui
 
+[![CI](https://github.com/jncss/goisam-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/jncss/goisam-tui/actions/workflows/ci.yml)
+
 [English](README.md) · **Català**
 
 Aplicació de terminal a pantalla completa per gestionar bases de dades

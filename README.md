@@ -1,5 +1,7 @@
 # goisam-tui
 
+[![CI](https://github.com/jncss/goisam-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/jncss/goisam-tui/actions/workflows/ci.yml)
+
 **English** · [Català](README.ca.md)
 
 Full-screen terminal application to manage [goisam](https://github.com/jncss/goisam)
