@@ -7,16 +7,7 @@
 Aplicació de terminal a pantalla completa per gestionar bases de dades
 [goisam](https://github.com/jncss/goisam): obre qualsevol fitxer, sense conèixer-ne les estructures de Go.
 
-```
- goisam › shop.db › clients
- registres: 200  ·  ordre: name  ·  city = Girona
-  id  name      email             city    vip
-   1  Anna 0    c0@example.com    Girona  true
- 103  Anna 102  c102@example.com  Girona  false
-  13  Anna 12   c12@example.com   Girona  false
-
- Retorn mostra  a afegeix  e edita  d esborra  f filtra  o ordre  s estructura  ? ajuda
-```
+![Els registres d'una taula, per ordre de nom i només els d'una ciutat, amb un de triat i les tecles a sota](docs/records-ca.png)
 
 - **Registres**: recórrer taules de qualsevol mida, filtrar per qualsevol camp, ordenar per qualsevol
   índex, afegir, editar, copiar i esborrar, i seguir les referències entre taules en els dos sentits.

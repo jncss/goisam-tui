@@ -7,16 +7,7 @@
 Full-screen terminal application to manage [goisam](https://github.com/jncss/goisam)
 databases: it opens any file, without knowing its Go structs.
 
-```
- goisam › shop.db › clients
- records: 200  ·  order: name  ·  city = Girona
-  id  name      email             city    vip
-   1  Anna 0    c0@example.com    Girona  true
- 103  Anna 102  c102@example.com  Girona  false
-  13  Anna 12   c12@example.com   Girona  false
-
- Enter show  a add  e edit  d delete  f filter  o order  s structure  ? help
-```
+![The records of a table, in the order of the name and only those of a city, with one selected and the keys below](docs/records-en.png)
 
 - **Records**: browse tables of any size, filter by any field, sort by any index, add, edit,
   copy and delete, and follow the references between tables in both directions.
