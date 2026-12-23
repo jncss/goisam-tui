@@ -1,8 +1,12 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -351,7 +355,7 @@ func TestFileOperations(t *testing.T) {
 	s := start(t, &app{}, path)
 	s.see("authors")
 	s.press("m")
-	s.see("Backup", "Import")
+	s.see("Backup", "Load", "Convert an old file")
 	s.press("down", "enter")
 	s.see("The file is correct")
 	s.press("down", "enter")
@@ -365,11 +369,11 @@ func TestFileOperations(t *testing.T) {
 	s.press("ctrl-u", "small.db", "enter")
 	s.see("Compacted and checked")
 	s.press("down", "enter")
-	s.see("Export", "Table:")
+	s.see("Dump", "Table:")
 	s.press("enter", "all.json", "enter")
-	s.see("Exported to all.json")
+	s.see("Dumped to all.json")
 	s.press("down", "enter")
-	s.see("Import", "File:")
+	s.see("Load", "Dump:")
 	s.press("all.json", "enter")
 	s.see("There is already a record in authors")
 	backups, _ := filepath.Glob(filepath.Join(dir, "library-*.db.gz"))
@@ -377,6 +381,12 @@ func TestFileOperations(t *testing.T) {
 		t.Fatalf("backups: %v", backups)
 	}
 	s.press("down", "enter")
+	s.see("Convert an old file", "File:")
+	s.press("library.db", "enter") // the one that is open
+	s.see("This file already has the current version")
+	s.press("ctrl-u", "small.db", "enter")
+	s.see("This file already has the current version")
+	s.press("ctrl-c", "down", "enter")
 	s.see("Backup:")
 	s.press(filepath.Base(backups[0]), "enter", "restored.db", "enter")
 	s.see("Backup restored and open", "restored.db", "authors")
@@ -395,7 +405,166 @@ func TestFileOperations(t *testing.T) {
 	}
 	defer f.Close()
 	if st, err := goisam.Load(filepath.Join(dir, "loaded.db"), f); err != nil || st.Tables != 3 || st.Records != 7 {
-		t.Errorf("load of what was exported: %+v, %v", st, err)
+		t.Errorf("load of the dump: %+v, %v", st, err)
+	}
+}
+
+// oldFile makes a file with the previous version of the format, made by goisam 0.9
+// (see testdata/format.go in goisam). With another version, it says that it is of it.
+func oldFile(t *testing.T, version uint32) string {
+	t.Helper()
+	f, err := os.Open("testdata/v0.9.0.goisam.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	le := binary.LittleEndian
+	for _, at := range []uint32{0, le.Uint32(data[12:])} { // the two meta pages
+		meta := data[at:]
+		le.PutUint32(meta[8:], version)
+		le.PutUint32(meta[72:], crc32.Checksum(meta[:72], crc32.MakeTable(crc32.Castagnoli)))
+	}
+	path := filepath.Join(t.TempDir(), "old.db")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func dumpOf(t *testing.T, path string) string {
+	t.Helper()
+	db, err := goisam.Open(path, &goisam.Options{MustExist: true, ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var b strings.Builder
+	if err := db.Dump(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+// A file of the previous version is converted when it is opened, or from the menu.
+func TestConvert(t *testing.T) {
+	t.Parallel()
+	path := oldFile(t, 3)
+	dir := filepath.Dir(path)
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := start(t, &app{}, path)
+	s.see("Convert old.db to the current version", "New file: old-new.db")
+	s.press("esc")
+	s.see("Open a file", "!old-new.db")
+	s.press("down", "down", "enter")
+	s.see("Convert an old file", "File:")
+	s.press(path, "enter")
+	s.see("Convert old.db to the current version", "New file: old-new.db")
+	s.press("enter")
+	s.see("Converted, checked and open", "old-new.db", "cities", "people")
+	s.press("m", "end", "up", "enter") // and with a file open
+	s.see("Open a file", "File:")
+	s.press("old.db", "enter")
+	s.see("Convert old.db to the current version", "New file: old-new2.db")
+	s.press("enter")
+	s.see("Converted, checked and open", "old-new2.db")
+	s.quit()
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(before) {
+		t.Errorf("the old file has changed (%v)", err)
+	}
+	want := filepath.Join(dir, "upgraded.db")
+	if err := goisam.Upgrade(path, want); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old-new.db", "old-new2.db"} {
+		if got := dumpOf(t, filepath.Join(dir, name)); got != dumpOf(t, want) || !strings.Contains(got, "Girona") {
+			t.Errorf("%s has not the same data", name)
+		}
+	}
+}
+
+func TestOtherVersions(t *testing.T) {
+	t.Parallel()
+	for version, want := range map[uint32]string{
+		2: "The file is too old to be converted",
+		3: "The file has the previous version of the format: convert it first",
+		9: "The file is of a newer version of goisam",
+	} {
+		_, err := goisam.Open(oldFile(t, version), &goisam.Options{MustExist: true})
+		if got := explain(err); !strings.HasPrefix(got, want) {
+			t.Errorf("version %d: %q, want %q", version, got, want)
+		}
+		if isOld(err) != (version == 3) {
+			t.Errorf("version %d: isOld is %v", version, isOld(err))
+		}
+	}
+}
+
+// Without any file open, a dump is made of another file and loaded into a new one.
+func TestDumpAndLoad(t *testing.T) {
+	t.Parallel()
+	path := newLibrary(t)
+	dir := filepath.Dir(path)
+	text, loaded := filepath.Join(dir, "all.json"), filepath.Join(dir, "loaded.db")
+	s := start(t, &app{}, "")
+	s.see("Load a dump")
+	s.press("down", "down", "down", "enter")
+	s.see("Dump", "Database:")
+	s.press(path, "enter", text, "enter")
+	s.see("Dumped to all.json", "Open a file")
+	s.press("down", "enter")
+	s.see("Load a dump", "Dump:")
+	s.press(path, "enter", loaded, "enter") // it is not a dump
+	s.see("Loading", "line 1", "invalid JSON")
+	if left, _ := filepath.Glob(loaded + "*"); len(left) > 0 {
+		t.Errorf("files left: %v", left)
+	}
+	s.press("esc", "enter")
+	s.see("Load a dump", "Dump:")
+	s.press(text, "enter", loaded, "enter")
+	s.see("Loaded: 3 tables and 7 records", "loaded.db", "authors")
+	s.press("m", "down", "down", "down", "down", "enter")
+	s.see("Dump", "Table:")
+	s.press("right", "enter", "one.json", "enter") // only the first table
+	s.see("Dumped to one.json")
+	s.press("end", "enter")
+	s.see("New file", "File:")
+	s.press("other.db", "enter")
+	s.see("other.db", "There are no tables")
+	s.press("m", "down", "down", "down", "down", "down", "enter")
+	s.see("Load", "Dump:")
+	s.press("one.json", "enter")
+	s.see("Loaded: 1 tables and 3 records")
+	s.press("esc")
+	s.see("authors", "!books")
+	s.quit()
+	if dumpOf(t, loaded) != dumpOf(t, path) {
+		t.Error("what is loaded is not the same")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	f, err := os.Open(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	stopped := filepath.Join(dir, "stopped.db")
+	if _, err := goisam.Load(stopped, ctxReader{ctx, f}); explain(err) != "Stopped" {
+		t.Errorf("stopped: %v", err)
+	}
+	if left, _ := filepath.Glob(stopped + "*"); len(left) > 0 {
+		t.Errorf("files left: %v", left)
 	}
 }
 

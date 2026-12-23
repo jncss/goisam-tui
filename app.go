@@ -415,16 +415,46 @@ func (a *app) openFile(path string, create bool) error {
 	if err != nil {
 		return err
 	}
+	if a.isOpen(path) {
+		return errors.New(tr("this file is already open"))
+	}
+	db, readOnly, err := a.openDB(path, create, a.readOnly)
+	if isOld(err) {
+		return a.convert(path) // and it opens the new file
+	}
+	if err != nil {
+		return err
+	}
 	if a.db != nil {
-		if old, err := os.Stat(a.path); err == nil {
-			if now, err := os.Stat(path); err == nil && os.SameFile(old, now) {
-				return errors.New(tr("this file is already open"))
-			}
+		if err := a.close(); err != nil {
+			db.Close()
+			return err
 		}
 	}
+	a.db, a.path, a.fileRO = db, path, readOnly
+	a.times = map[string][]bool{}
+	a.screens = a.screens[:1]
+	return a.push(&tablesScreen{})
+}
+
+// isOpen tells whether path is the file that is open now.
+func (a *app) isOpen(path string) bool {
+	if a.db == nil {
+		return false
+	}
+	old, err := os.Stat(a.path)
+	if err != nil {
+		return false
+	}
+	now, err := os.Stat(path)
+	return err == nil && os.SameFile(old, now)
+}
+
+// openDB opens a file in the best way that it can be, and tells whether it is only
+// for reading.
+func (a *app) openDB(path string, create, readOnly bool) (db *goisam.DB, ro bool, err error) {
 	// Shared lets the programs that also ask for it work meanwhile.
-	opts := goisam.Options{MustExist: !create, Shared: true, ReadOnly: a.readOnly, BusyTimeout: 5 * time.Second}
-	var db *goisam.DB
+	opts := goisam.Options{MustExist: !create, Shared: true, ReadOnly: readOnly, BusyTimeout: 5 * time.Second}
 	err = a.busy(tr("Opening…"), false, func(context.Context) (err error) {
 		db, err = goisam.Open(path, &opts)
 		if errors.Is(err, goisam.ErrNoShared) {
@@ -440,19 +470,14 @@ func (a *app) openFile(path string, create bool) error {
 		}
 		return err
 	})
-	if err != nil {
-		return err
-	}
-	if a.db != nil {
-		if err := a.close(); err != nil {
-			db.Close()
-			return err
-		}
-	}
-	a.db, a.path, a.fileRO = db, path, opts.ReadOnly
-	a.times = map[string][]bool{}
-	a.screens = a.screens[:1]
-	return a.push(&tablesScreen{})
+	return db, opts.ReadOnly, err
+}
+
+// isOld tells whether a file could not be opened because it has the previous
+// version of the format, the only one that goisam converts. ErrVersion is also for
+// those before it and for the newer ones: only the text tells them apart.
+func isOld(err error) bool {
+	return errors.Is(err, goisam.ErrVersion) && strings.Contains(err.Error(), "goisam upgrade")
 }
 
 func errReadOnly() error { return errors.New(tr("The file is open only for reading")) }
@@ -495,7 +520,6 @@ var knownErrors = []struct {
 	{goisam.ErrNoTable, "The table no longer exists"},
 	{goisam.ErrTableExists, "There is already a table with this name"},
 	{goisam.ErrIndexExists, "There is already an index with this name"},
-	{goisam.ErrVersion, "The file has another version of the format: convert it with goisam upgrade"},
 }
 
 // explain returns the text of an error for the user.
@@ -518,6 +542,14 @@ func explain(err error) string {
 		case errors.Is(c.Err, goisam.ErrInUse):
 			return tr("It is in use: %s refers to this table", where)
 		}
+	}
+	switch {
+	case isOld(err):
+		return tr("The file has the previous version of the format: convert it first")
+	case errors.Is(err, goisam.ErrVersion) && strings.Contains(err.Error(), "goisam dump"):
+		return tr("The file is too old to be converted: dump it with the goisam that made it, and load the dump here")
+	case errors.Is(err, goisam.ErrVersion):
+		return tr("The file is of a newer version of goisam: update goisam-tui")
 	}
 	for _, e := range knownErrors {
 		if errors.Is(err, e.err) {

@@ -46,7 +46,7 @@ func (s *tablesScreen) hints() []hint {
 		{key: "n", short: tr("rename"), long: tr("change the name of the table"), writes: true},
 		{key: "x", short: tr("empty"), long: tr("delete all the records of the table"), writes: true},
 		{key: "d", short: tr("delete"), long: tr("delete the table with all its records"), writes: true},
-		{key: "m", short: tr("file"), long: tr("check, copy, compact, export and import the file, or open another one")},
+		{key: "m", short: tr("file"), long: tr("check, copy, compact, dump and load the file, or open another one")},
 	}
 }
 

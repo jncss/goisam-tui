@@ -22,7 +22,8 @@ databases: it opens any file, without knowing its Go structs.
   copy and delete, and follow the references between tables in both directions.
 - **Structure**: make, rename, empty and delete tables; add, rename and delete fields and
   indexes; set references.
-- **File**: check, back up, restore, compact, export and import as JSON.
+- **File**: check, back up, restore and compact; dump to JSON and load it; convert the files of
+  the previous version of the format.
 
 The forms are made with [ginput](https://github.com/jncss/ginput).
 
@@ -43,7 +44,21 @@ goisam-tui [-ro] [-lang en|ca] [file]
 | `-ro` | Open the file only for reading |
 | `-lang` | `en` or `ca`. By default, the language of the system if it is one of them |
 
-Without a file, it starts with a menu to open one, make a new one or restore a backup.
+Without a file, it starts with a menu to open one, make a new one, convert an old one, dump one,
+load a dump or restore a backup.
+
+## Convert, dump and load
+
+They are in that first menu and, with a file open, in the one of `m`.
+
+- **Convert an old file** makes a new file from one with the previous version of the format, which
+  goisam no longer opens. The old one is not touched. Opening such a file also offers it.
+- **Dump** writes all the tables, or one, as JSON, with one record per line.
+- **Load** adds a dump to the open file or, from the first menu, makes a new file with it. Either all
+  of it is loaded or nothing is.
+
+They do the same as `goisam upgrade`, `goisam dump` and `goisam load`, and the dumps are the same. If a
+file is too old to be converted, dump it with the goisam that made it and load the dump here.
 
 ## Keys
 

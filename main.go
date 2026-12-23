@@ -1,6 +1,6 @@
 // The goisam-tui command manages goisam databases in a full-screen terminal
 // application: it shows and edits the records, the tables and their definition,
-// and checks, copies, exports and imports the files.
+// and checks, copies, dumps, loads and converts the files.
 package main
 
 import (

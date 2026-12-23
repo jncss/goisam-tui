@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/jncss/ginput"
 	"github.com/jncss/goisam"
@@ -27,6 +28,9 @@ func (s *welcomeScreen) items() []menuItem {
 	return []menuItem{
 		{label: tr("Open a file"), do: askOpen},
 		{label: tr("New file"), do: askNew},
+		{label: tr("Convert an old file"), detail: tr("to the current version of the format"), do: askConvert},
+		{label: tr("Dump"), detail: tr("write the tables of a file as JSON"), do: askDump},
+		{label: tr("Load a dump"), detail: tr("in a new file"), do: askLoadNew},
 		{label: tr("Restore a backup"), do: askRestore},
 		{label: tr("Quit"), do: func(*app) error { return errQuit }},
 	}
@@ -52,8 +56,9 @@ func fileMenu(a *app) *menuScreen {
 		{label: tr("Check"), detail: tr("read all of it, to see that it is correct"), do: checkFile},
 		{label: tr("Backup"), detail: tr("compressed and checked, in a folder"), do: askBackup},
 		{label: tr("Compact"), detail: tr("copy it to a new file, without free space"), do: askCompact},
-		{label: tr("Export"), detail: tr("write the tables as JSON"), do: askExport},
-		{label: tr("Import"), detail: tr("load what has been exported"), writes: true, do: askImport},
+		{label: tr("Dump"), detail: tr("write the tables as JSON"), do: askDump},
+		{label: tr("Load"), detail: tr("add to this file what a dump has"), writes: true, do: askLoad},
+		{label: tr("Convert an old file"), detail: tr("to the current version of the format"), do: askConvert},
 		{label: tr("Restore a backup"), detail: tr("in a new file"), do: askRestore},
 		{label: tr("Open a file"), detail: tr("and close this one"), do: askOpen},
 		{label: tr("New file"), detail: tr("and close this one"), do: askNew},
@@ -246,21 +251,29 @@ func (r ctxReader) Read(b []byte) (int, error) {
 	return r.r.Read(b)
 }
 
-func askExport(a *app) error {
+// askDump writes tables of the open file as JSON or, if there is none open, all
+// those of another one.
+func askDump(a *app) error {
 	var names []string
-	err := a.view(func(tx *goisam.Tx) (err error) {
-		names, err = tx.Tables()
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	v, err := a.form(tr("Export"), fileHelp(), func(f *ginput.Form) {
-		table := ginput.NewSelect().WithPrompt(tr("Table:    ")).WithOption("", tr("all")).WithList(0)
-		for _, n := range names {
-			table.WithOption(n, clean(n))
+	if a.db != nil {
+		err := a.view(func(tx *goisam.Tx) (err error) {
+			names, err = tx.Tables()
+			return err
+		})
+		if err != nil {
+			return err
 		}
-		f.AddSelect("table", table)
+	}
+	v, err := a.form(tr("Dump"), fileHelp(), func(f *ginput.Form) {
+		if a.db != nil {
+			table := ginput.NewSelect().WithPrompt(tr("Table:    ")).WithOption("", tr("all")).WithList(0)
+			for _, n := range names {
+				table.WithOption(n, clean(n))
+			}
+			f.AddSelect("table", table)
+		} else {
+			f.AddFile("db", a.fileField(tr("Database: "))).WithRules("db", ginput.Required())
+		}
 		f.AddFile("file", a.fileField(tr("New file: ")).WithNew()).WithRules("file", ginput.Required(), newFile())
 	})
 	if err != nil {
@@ -269,16 +282,24 @@ func askExport(a *app) error {
 	if v["table"] != "" {
 		names = []string{v["table"]}
 	}
-	err = a.busy(tr("Exporting…"), true, func(ctx context.Context) error { return export(ctx, a.db, v["file"], names) })
+	db := a.db
+	if db == nil {
+		if db, _, err = a.openDB(v["db"], false, true); err != nil {
+			return err
+		}
+		defer db.Close()
+	}
+	err = a.busy(tr("Dumping…"), true, func(ctx context.Context) error { return dump(ctx, db, v["file"], names) })
 	if err != nil {
 		return err
 	}
-	a.say("Exported to %s", clean(filepath.Base(v["file"])))
+	a.say("Dumped to %s", clean(filepath.Base(v["file"])))
 	return nil
 }
 
-// export writes some tables to a new file. If it cannot finish, it leaves none.
-func export(ctx context.Context, db *goisam.DB, path string, names []string) error {
+// dump writes some tables to a new file, or all of them if there are no names. If
+// it cannot finish, it leaves none.
+func dump(ctx context.Context, db *goisam.DB, path string, names []string) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -292,28 +313,127 @@ func export(ctx context.Context, db *goisam.DB, path string, names []string) err
 	return err
 }
 
-func askImport(a *app) error {
-	title := tr("Import") + "\n" + tr("The records are added to those of the tables, which are made if they do not exist.")
+// askLoad loads a dump into the open file.
+func askLoad(a *app) error {
+	title := tr("Load") + "\n" + tr("The records are added to those of the tables, which are made if they do not exist.")
 	v, err := a.form(title, fileHelp(), func(f *ginput.Form) {
-		f.AddFile("file", a.fileField(tr("File: "))).WithRules("file", ginput.Required())
+		f.AddFile("dump", a.fileField(tr("Dump: "))).WithRules("dump", ginput.Required())
 	})
 	if err != nil {
 		return err
 	}
-	var st goisam.LoadStats
-	err = a.busy(tr("Importing…"), true, func(ctx context.Context) error {
-		f, err := os.Open(v["file"])
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		st, err = a.db.Load(ctxReader{ctx, f})
-		return err
-	})
+	st, err := a.load(v["dump"], a.db.Load)
 	if err != nil {
 		return err
 	}
 	a.times = map[string][]bool{}
-	a.say("Imported: %d tables and %d records", st.Tables, st.Records)
+	a.sayLoaded(st)
 	return nil
+}
+
+// askLoadNew makes a file with what there is in a dump, and opens it.
+func askLoadNew(a *app) error {
+	v, err := a.form(tr("Load a dump"), fileHelp(), func(f *ginput.Form) {
+		f.AddFile("dump", a.fileField(tr("Dump:     "))).WithRules("dump", ginput.Required())
+		f.AddFile("file", a.fileField(tr("New file: ")).WithNew()).WithRules("file", ginput.Required(), newFile())
+	})
+	if err != nil {
+		return err
+	}
+	st, err := a.load(v["dump"], func(r io.Reader) (goisam.LoadStats, error) { return goisam.Load(v["file"], r) })
+	if err != nil {
+		return err
+	}
+	if err := a.openFile(v["file"], false); err != nil {
+		return err
+	}
+	a.sayLoaded(st)
+	return nil
+}
+
+// load gives a dump to f. If it is stopped, f gets an error and loads nothing.
+func (a *app) load(path string, f func(io.Reader) (goisam.LoadStats, error)) (st goisam.LoadStats, err error) {
+	err = a.busy(tr("Loading…"), true, func(ctx context.Context) error {
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		st, err = f(ctxReader{ctx, in})
+		return err
+	})
+	return st, err
+}
+
+func (a *app) sayLoaded(st goisam.LoadStats) {
+	a.say("Loaded: %d tables and %d records", st.Tables, st.Records)
+}
+
+// askConvert asks for a file with the previous version of the format.
+func askConvert(a *app) error {
+	v, err := a.form(tr("Convert an old file"), fileHelp(), func(f *ginput.Form) {
+		f.AddFile("file", a.fileField(tr("File: "))).WithRules("file", ginput.Required())
+		f.OnSubmit(func(v map[string]string) error { return keepOpen("file", a.checkOld(v["file"])) })
+	})
+	if err != nil {
+		return err
+	}
+	return a.convert(v["file"])
+}
+
+// checkOld returns an error if a file does not have to be converted, or cannot be.
+func (a *app) checkOld(path string) error {
+	var err error
+	if !a.isOpen(path) {
+		var db *goisam.DB
+		if db, err = goisam.Open(path, &goisam.Options{MustExist: true, ReadOnly: true}); isOld(err) {
+			return nil
+		}
+		if err == nil {
+			err = db.Close()
+		}
+	}
+	if err == nil {
+		err = errors.New(tr("This file already has the current version of the format"))
+	}
+	return err
+}
+
+// convert makes a new file from one with the previous version of the format, and
+// opens it.
+func (a *app) convert(from string) error {
+	from, err := filepath.Abs(from)
+	if err != nil {
+		return err
+	}
+	title := tr("Convert %s to the current version", clean(filepath.Base(from))) + "\n" +
+		tr("This file is not touched.") + " " + tr("Programs with an older goisam cannot open the new one.")
+	v, err := a.form(title, fileHelp(), func(f *ginput.Form) {
+		file := a.fileField(tr("New file: ")).WithNew().WithDir(filepath.Dir(from)).WithDefault(filepath.Base(nameFor(from)))
+		f.AddFile("file", file).WithRules("file", ginput.Required(), newFile())
+	})
+	if err != nil {
+		return err
+	}
+	// Upgrade checks the new file before giving it its name.
+	err = a.busy(tr("Converting…"), false, func(context.Context) error { return goisam.Upgrade(from, v["file"]) })
+	if err != nil {
+		return err
+	}
+	if err := a.openFile(v["file"], false); err != nil {
+		return err
+	}
+	a.say("Converted, checked and open")
+	return nil
+}
+
+// nameFor suggests a name that is free for a file made from path.
+func nameFor(path string) string {
+	ext := filepath.Ext(path)
+	base := strings.TrimSuffix(path, ext) + "-new"
+	for name, i := base+ext, 2; ; name, i = fmt.Sprint(base, i, ext), i+1 {
+		if _, err := os.Lstat(name); err != nil {
+			return name
+		}
+	}
 }

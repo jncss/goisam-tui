@@ -22,7 +22,8 @@ Aplicació de terminal a pantalla completa per gestionar bases de dades
   índex, afegir, editar, copiar i esborrar, i seguir les referències entre taules en els dos sentits.
 - **Estructura**: fer, buidar i esborrar taules i canviar-ne el nom; afegir, esborrar i canviar el nom de
   camps i índexs; posar referències.
-- **Fitxer**: comprovar, fer còpies de seguretat i restaurar-les, compactar, i exportar i importar en JSON.
+- **Fitxer**: comprovar, fer còpies de seguretat i restaurar-les, i compactar; bolcar en JSON i
+  carregar-ho; convertir els fitxers de la versió anterior del format.
 
 Els formularis estan fets amb [ginput](https://github.com/jncss/ginput).
 
@@ -43,7 +44,21 @@ goisam-tui [-ro] [-lang en|ca] [fitxer]
 | `-ro` | Obre el fitxer només per llegir |
 | `-lang` | `en` o `ca`. Si no es diu, l'idioma del sistema si és un d'aquests, o l'anglès |
 
-Sense cap fitxer, comença amb un menú per obrir-ne un, fer-ne un de nou o restaurar una còpia.
+Sense cap fitxer, comença amb un menú per obrir-ne un, fer-ne un de nou, convertir-ne un d'antic, fer un
+dump, carregar-lo o restaurar una còpia.
+
+## Convertir, bolcar i carregar
+
+Són en aquest primer menú i, amb un fitxer obert, al de la tecla `m`.
+
+- **Convertir un fitxer antic** fa un fitxer nou a partir d'un amb la versió anterior del format, que
+  goisam ja no obre. L'antic no es toca. En obrir un fitxer així, també ho ofereix.
+- **Bolcar (dump)** escriu totes les taules, o una, en JSON, amb un registre per línia.
+- **Carregar (load)** afegeix un dump al fitxer obert o, des del primer menú, en fa un fitxer nou. O es
+  carrega tot o no es carrega res.
+
+Fan el mateix que `goisam upgrade`, `goisam dump` i `goisam load`, i els dumps són iguals. Si un fitxer és
+massa antic per convertir-lo, feu-ne el dump amb el goisam que el va fer i carregueu-lo aquí.
 
 ## Tecles
 
