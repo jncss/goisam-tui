@@ -658,27 +658,38 @@ func TestBusy(t *testing.T) {
 	s.ended()
 }
 
-// After a long operation there is a key being waited for: a form must not lose
-// the first one that is written in it.
+// A form that is shown after a long operation must not lose the first key that is
+// written in it. Where the system cannot tell whether there is a key without
+// reading it, another one has to be pressed before.
 func TestFormAfterBusy(t *testing.T) {
 	t.Parallel()
-	a := &app{screens: []screen{&welcomeScreen{}}}
-	finish := make(chan struct{})
-	s := startFunc(t, a, func() error {
-		if err := a.busy("Working…", false, func(context.Context) error { <-finish; return nil }); err != nil {
-			return err
-		}
-		v, err := a.form("The form", "", func(f *ginput.Form) { f.Add("x", ginput.New(10).WithPrompt("Text: ")) })
-		if err == nil && v["x"] != "abc" {
-			err = errors.New("written " + v["x"])
-		}
-		return err
-	})
-	s.see("Working…")
-	close(finish)
-	s.see("Press a key to go on")
-	s.press(" ")
-	s.see("The form", "Text:")
-	s.press("a", "b", "c", "enter")
-	s.ended()
+	for name, asks := range map[string]bool{"ready": false, "not ready": true} {
+		t.Run(name, func(t *testing.T) {
+			a := &app{screens: []screen{&welcomeScreen{}}}
+			finish := make(chan struct{})
+			s := startFunc(t, a, func() error {
+				if asks {
+					a.t.ready = func(int, time.Duration) (bool, bool) { return false, false }
+				}
+				if err := a.busy("Working…", false, func(context.Context) error { <-finish; return nil }); err != nil {
+					return err
+				}
+				v, err := a.form("The form", "", func(f *ginput.Form) { f.Add("x", ginput.New(10).WithPrompt("Text: ")) })
+				if err == nil && v["x"] != "abc" {
+					err = errors.New("written " + v["x"])
+				}
+				return err
+			})
+			s.see("Working…")
+			s.press("z") // it is not for the form
+			close(finish)
+			if asks {
+				s.see("Press a key to go on")
+				s.press(" ")
+			}
+			s.see("The form", "Text:")
+			s.press("a", "b", "c", "enter")
+			s.ended()
+		})
+	}
 }

@@ -33,8 +33,8 @@ func ioctl(t *testing.T, f *os.File, req uintptr, arg unsafe.Pointer) {
 }
 
 // start runs the application on a screen of 100 columns and 24 rows. However slow
-// the machine is, it never tells that it is busy: a form would then ask for a key
-// first, which the tests do not expect. TestBusy and the next one check that.
+// the machine is, it never tells that it is busy: the keys that are pressed then are
+// not for what comes next. TestBusy and the next ones check that.
 func start(t *testing.T, a *app, path string) *session {
 	t.Helper()
 	a.busyDelay = time.Hour

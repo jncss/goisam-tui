@@ -366,7 +366,7 @@ func (a *app) form(title, help string, build func(f *ginput.Form)) (map[string]s
 
 // showForm is form, but Esc cancels at once.
 func (a *app) showForm(title, help string, build func(f *ginput.Form)) (map[string]string, error) {
-	for a.t.reading { // the key would be taken from the form
+	for a.t.reading { // the key would be taken from the form; not on Linux nor macOS
 		a.say("Press a key to go on")
 		a.draw()
 		if ev := a.t.wait(nil); ev.err != nil {

@@ -13,6 +13,7 @@ import (
 const (
 	escDelay   = 50 * time.Millisecond  // a lone ESC byte is the Escape key after this
 	resizePoll = 200 * time.Millisecond // works everywhere, unlike SIGWINCH
+	donePoll   = 10 * time.Millisecond  // how late the end of an operation can be noticed
 )
 
 // terminal reads keys and knows the size of the screen.
@@ -26,8 +27,9 @@ type terminal struct {
 	reopen func() (*os.File, error) // opens the same terminal again, see app.form
 	w, h   int
 
+	ready   func(fd int, timeout time.Duration) (ready, ok bool) // inputReady
 	ch      chan readResult
-	reading bool // a byte is being read in the background
+	reading bool // a byte is being read in the background, only without ready
 	restore func()
 }
 
@@ -69,7 +71,7 @@ func openTerminal(in *os.File, out io.Writer, reopen func() (*os.File, error)) (
 	if err != nil {
 		return nil, err
 	}
-	t := &terminal{in: in, fd: fd, out: out, reopen: reopen, w: 80, h: 24, ch: make(chan readResult, 1)}
+	t := &terminal{in: in, fd: fd, out: out, reopen: reopen, w: 80, h: 24, ch: make(chan readResult, 1), ready: inputReady}
 	t.sizeChanged()
 	io.WriteString(out, "\033[?1049h\033[?25l")
 	t.restore = func() {
@@ -91,30 +93,52 @@ func (t *terminal) sizeChanged() bool {
 	return true
 }
 
-// readByte waits for one byte, or until a timeout (nil = never) or done. If it
-// is not a byte, ok is false and the read goes on for the next call.
-func (t *terminal) readByte(timeout <-chan time.Time, done <-chan struct{}) (r readResult, ok bool) {
-	if !t.reading {
-		t.reading = true
-		go func() {
-			b := make([]byte, 1)
-			n, err := t.in.Read(b)
-			if n == 1 {
-				err = nil
-			} else if err == nil {
-				err = io.EOF
-			}
-			t.ch <- readResult{b[0], err}
-		}()
+// readByte waits for one byte, or until a timeout or done; then ok is false. If the
+// system can tell when there is something to read, nothing is read before. If not,
+// the read goes on for the next call.
+func (t *terminal) readByte(timeout time.Duration, done <-chan struct{}) (r readResult, ok bool) {
+	for deadline := time.Now().Add(timeout); !t.reading; {
+		select {
+		case <-done:
+			return r, false
+		default:
+		}
+		left := max(time.Until(deadline), 0)
+		step := left
+		if done != nil {
+			step = min(left, donePoll)
+		}
+		ready, ok := t.ready(t.fd, step)
+		if !ok {
+			t.reading = true
+			go func() { t.ch <- t.read() }()
+			timeout = left
+		} else if ready {
+			return t.read(), true
+		} else if step == left {
+			return r, false
+		}
 	}
 	select {
 	case r = <-t.ch:
 		t.reading = false
 		return r, true
-	case <-timeout:
+	case <-time.After(timeout):
 	case <-done:
 	}
 	return r, false
+}
+
+// read reads one byte.
+func (t *terminal) read() readResult {
+	b := make([]byte, 1)
+	n, err := t.in.Read(b)
+	if n == 1 {
+		err = nil
+	} else if err == nil {
+		err = io.EOF
+	}
+	return readResult{b[0], err}
 }
 
 // wait returns the next key, unless the size changes or done is closed first.
@@ -128,7 +152,7 @@ func (t *terminal) wait(done <-chan struct{}) event {
 		if len(buf) > 0 {
 			delay = escDelay
 		}
-		r, ok := t.readByte(time.After(delay), done)
+		r, ok := t.readByte(delay, done)
 		switch {
 		case r.err != nil:
 			return event{err: r.err}
