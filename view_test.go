@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jncss/goisam"
 )
@@ -35,7 +36,8 @@ func memoryApp(t *testing.T, height int, def goisam.Def, rows ...[]any) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &app{t: &terminal{w: 80, h: height}, db: db, times: map[string][]bool{}, screens: []screen{&welcomeScreen{}}}
+	// It has no terminal to tell that it is busy.
+	return &app{t: &terminal{w: 80, h: height}, db: db, times: map[string][]bool{}, screens: []screen{&welcomeScreen{}}, busyDelay: time.Hour}
 }
 
 var itemsDef = goisam.Def{

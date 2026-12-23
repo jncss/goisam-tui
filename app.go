@@ -55,6 +55,8 @@ type app struct {
 	stale    bool    // the size changed while something else was going on
 
 	times map[string][]bool // by table: which fields are shown as dates
+
+	busyDelay time.Duration // if it is not 0, instead of the constant
 }
 
 func (a *app) canWrite() bool { return a.db != nil && !a.fileRO }
@@ -290,9 +292,13 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 		defer func() { panicked = recover() }() // so that it happens with the terminal restored
 		err = f(ctx)
 	}()
+	delay := busyDelay
+	if a.busyDelay > 0 {
+		delay = a.busyDelay
+	}
 	select {
 	case <-done:
-	case <-time.After(busyDelay):
+	case <-time.After(delay):
 		if stoppable {
 			what += "  " + tr("(Esc to stop)")
 		}
