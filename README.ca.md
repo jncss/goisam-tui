@@ -105,6 +105,8 @@ go test -race ./...
 
 Les que fan servir tota l'aplicació, en un pseudoterminal, només s'executen a Linux.
 
+`make check` fa totes les comprovacions de la CI, i `make help` mostra la resta: compilar, executar, instal·lar…
+
 ## Llicència
 
 [MIT](LICENSE)

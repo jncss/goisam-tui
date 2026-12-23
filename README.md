@@ -105,6 +105,8 @@ go test -race ./...
 
 Those that use the whole application, on a pseudo-terminal, only run on Linux.
 
+`make check` does all the checks of the CI, and `make help` shows the rest: build, run, install…
+
 ## License
 
 [MIT](LICENSE)
