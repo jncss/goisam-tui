@@ -41,31 +41,39 @@ func (l *list) visible(n, height int) (from, to int) {
 	return l.top, min(n, l.top+height)
 }
 
-// drawTable draws rows in columns below a header, with one selected. The columns
-// of right are aligned to that side.
-func drawTable(c *canvas, l *list, top, height int, header []string, right []bool, rows [][]string) {
-	widths := make([]int, len(header))
-	for i, h := range header {
-		widths[i] = textWidth(h)
+// column is one of drawTable.
+type column struct {
+	name  string
+	right bool // aligned to that side
+	st    style
+}
+
+// drawTable draws rows in columns below a header, with one selected.
+func drawTable(c *canvas, l *list, top, height int, columns []column, rows [][]string) {
+	widths := make([]int, len(columns))
+	c.fill(top, header)
+	col := 1
+	for i, cl := range columns {
+		widths[i] = textWidth(cl.name)
 		for _, r := range rows {
 			widths[i] = max(widths[i], textWidth(r[i]))
 		}
+		col = c.put(top, col, header, pad(cl.name, widths[i], cl.right)) + 2
 	}
-	draw := func(row int, st style, cells []string) {
-		col := 1
-		for i, s := range cells {
-			col = c.put(row, col, st, pad(s, widths[i], right != nil && right[i])) + 2
-		}
-	}
-	draw(top, bold|underline, header)
 	from, to := l.visible(len(rows), height-1)
 	for i := from; i < to; i++ {
-		st := style(0)
+		row := top + 1 + i - from
 		if i == l.sel {
-			st = reverse
-			c.fill(top+1+i-from, st)
+			c.fill(row, selected)
 		}
-		draw(top+1+i-from, st, rows[i])
+		col := 1
+		for j, cl := range columns {
+			st := cl.st
+			if i == l.sel {
+				st = selected
+			}
+			col = c.put(row, col, st, pad(rows[i][j], widths[j], cl.right)) + 2
+		}
 	}
 }
 
@@ -93,26 +101,35 @@ func (s *menuScreen) hints() []hint {
 func (s *menuScreen) load(context.Context, *app) error { return nil }
 
 func (s *menuScreen) draw(a *app, c *canvas, top, height int) {
-	drawMenu(a, c, &s.list, top, height, s.items)
+	drawMenu(a, c, &s.list, top, height, s.name, s.items)
 }
 
-func drawMenu(a *app, c *canvas, l *list, top, height int, items []menuItem) {
-	w := 0
+// drawMenu draws the items in a frame, if there is room for it.
+func drawMenu(a *app, c *canvas, l *list, top, height int, title string, items []menuItem) {
+	w, details := 0, 0
 	for _, it := range items {
 		w = max(w, textWidth(it.label))
+		details = max(details, textWidth(it.detail))
+	}
+	left, right := 0, c.w // of the selected row
+	if width := w + details + 11; width+4 <= c.w && len(items)+3 <= height {
+		c.box(top+1, 2, len(items)+2, width, title)
+		left, right = 3, width+1
+		top++
 	}
 	from, to := l.visible(len(items), height-1)
 	for i := from; i < to; i++ {
-		it, row, st := items[i], top+1+i-from, style(0)
+		it, row, st, note := items[i], top+1+i-from, normal, faint
 		if it.writes && !a.canWrite() {
-			st = dim
+			st = faint
 		}
+		mark := "  "
 		if i == l.sel {
-			st |= reverse
-			c.fill(row, reverse)
+			st, note, mark = selected, selectedNote, "▸ "
+			c.restyle(row, left, right, st)
 		}
-		col := c.put(row, 2, st, pad(it.label, w, false))
-		c.put(row, col+3, st|dim, it.detail)
+		col := c.put(row, left+1, st, mark+pad(it.label, w, false))
+		c.put(row, col+3, note, it.detail)
 	}
 }
 
@@ -135,10 +152,13 @@ func chooseItem(a *app, it menuItem, stay bool) error {
 
 // textScreen shows some lines of text.
 type textScreen struct {
-	name  string
-	lines []string
-	top   int
-	max   int
+	name   string
+	lines  []string
+	heads  int // the first columns of each line are the name of the rest
+	headSt style
+	notes  int // but not in so many of the last lines
+	top    int
+	max    int
 }
 
 func (s *textScreen) title() string { return s.name }
@@ -149,7 +169,9 @@ func (s *textScreen) load(context.Context, *app) error { return nil }
 
 func (s *textScreen) draw(a *app, c *canvas, top, height int) {
 	var lines []string
-	for _, l := range s.lines {
+	first := map[int]bool{} // those that begin a line, and not go on with it
+	for i, l := range s.lines {
+		first[len(lines)] = i < len(s.lines)-s.notes
 		lines = append(lines, wrapWords(l, max(1, c.w-3))...)
 	}
 	s.max = max(0, len(lines)-height+1)
@@ -158,7 +180,10 @@ func (s *textScreen) draw(a *app, c *canvas, top, height int) {
 		if i+1 >= height {
 			break
 		}
-		c.put(top+1+i, 2, 0, l)
+		c.put(top+1+i, 2, normal, l)
+		if first[s.top+i] {
+			c.restyle(top+1+i, 2, 2+s.heads, s.headSt)
+		}
 	}
 }
 
@@ -193,11 +218,12 @@ func helpScreen(s screen) *textScreen {
 	for _, h := range hs {
 		w = max(w, textWidth(keyName(h.key)))
 	}
+	t.heads, t.headSt = w, keyCap
 	for _, h := range hs {
 		t.lines = append(t.lines, pad(keyName(h.key), w, false)+"   "+h.long)
 	}
 	if _, ok := s.(*recordsScreen); ok {
-		t.lines = append(t.lines, "", tr("Dates are in UTC. goisam stores them as int64: the fields whose values all look like dates are shown so, and t changes it."))
+		t.lines, t.notes = append(t.lines, "", tr("Dates are in UTC. goisam stores them as int64: the fields whose values all look like dates are shown so, and t changes it.")), 1
 	}
 	return t
 }

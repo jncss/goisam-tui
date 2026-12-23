@@ -9,28 +9,6 @@ import (
 	"golang.org/x/text/width"
 )
 
-type style uint8
-
-const (
-	bold style = 1 << iota
-	dim
-	underline
-	reverse
-	red
-)
-
-func (s style) sgr() string {
-	var b strings.Builder
-	b.WriteString("\033[0")
-	for i, code := range []string{"1", "2", "4", "7", "31"} {
-		if s&(1<<i) != 0 {
-			b.WriteString(";" + code)
-		}
-	}
-	b.WriteString("m")
-	return b.String()
-}
-
 type cell struct {
 	text string // empty = the second half of a wide character
 	st   style
@@ -88,6 +66,30 @@ func (c *canvas) put(row, col int, st style, text string) int {
 		col += n
 	}
 	return col
+}
+
+// restyle changes the style of some columns of a row, and not their text.
+func (c *canvas) restyle(row, from, to int, st style) {
+	if row < 0 || row >= c.h {
+		return
+	}
+	for i := max(0, from); i < min(to, c.w); i++ {
+		c.lines[row][i].st = st
+	}
+}
+
+// box draws a frame with a title. Its inside is not changed.
+func (c *canvas) box(row, col, h, w int, title string) {
+	line := strings.Repeat("─", max(0, w-2))
+	c.put(row, col, frame, "╭"+line+"╮")
+	for i := 1; i < h-1; i++ {
+		c.put(row+i, col, frame, "│")
+		c.put(row+i, col+w-1, frame, "│")
+	}
+	c.put(row+h-1, col, frame, "╰"+line+"╯")
+	if title != "" {
+		c.put(row, col+2, heading, " "+shorten(title, w-6)+" ")
+	}
 }
 
 // flush sends to the terminal the rows that are not as in prev (nil = all).

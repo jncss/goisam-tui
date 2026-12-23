@@ -44,6 +44,9 @@ goisam-tui [-ro] [-lang en|ca] [fitxer]
 | `-ro` | Obre el fitxer només per llegir |
 | `-lang` | `en` o `ca`. Si no es diu, l'idioma del sistema si és un d'aquests, o l'anglès |
 
+Els colors són els que té el terminal, i es llegeixen amb el fons fosc o clar. Amb la variable
+[`NO_COLOR`](https://no-color.org) no n'hi ha cap.
+
 Sense cap fitxer, comença amb un menú per obrir-ne un, fer-ne un de nou, convertir-ne un d'antic, fer un
 dump, carregar-lo o restaurar una còpia.
 

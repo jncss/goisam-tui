@@ -262,14 +262,14 @@ func (s *recordsScreen) draw(a *app, c *canvas, top, height int) {
 		info = tr("more than %d", s.count)
 	}
 	info = tr("records: %s", info) + "  ·  " + tr("order: %s", s.orderName())
-	col := c.put(top, 1, dim, info)
+	col := c.put(top, 1, faint, info)
 	for i, cd := range s.v.conds {
 		sep := "  ·  "
 		if i > 0 {
 			sep = " " + tr("and") + " "
 		}
-		col = c.put(top, col, dim, sep)
-		col = c.put(top, col, bold, shorten(cd.String(), 50))
+		col = c.put(top, col, faint, sep)
+		col = c.put(top, col, question, shorten(cd.String(), 50))
 	}
 
 	s.scrollColumns(c.w)
@@ -278,28 +278,27 @@ func (s *recordsScreen) draw(a *app, c *canvas, top, height int) {
 		c.put(top+3, 2, 0, tr("There are no records."))
 	}
 	col = 1
-	c.fill(top+1, underline)
+	c.fill(top+1, header)
 	for i := s.left; i < len(s.def.Fields) && col < c.w; i++ {
 		f := s.def.Fields[i]
 		right := isNumber(f.Kind) && !s.times[i]
-		st := bold | underline
+		st := header
 		if i == s.col {
-			st |= reverse
+			st = headerSel
 		}
 		c.put(top+1, col, st, pad(shorten(clean(f.Name), maxColumn), s.widths[i], right))
 		for j := 0; j < min(h, len(s.rows)); j++ {
 			v := s.rows[j].row[i]
-			st := style(0)
-			if v == nil {
-				st = dim
-			}
+			st := styleOf(v, s.times[i])
 			if j == s.sel {
-				st |= reverse
 				if i == s.left {
-					c.fill(top+2+j, reverse)
+					c.fill(top+2+j, selected)
 				}
+				st = selected
 				if i == s.col {
-					st |= bold
+					st = selectedCell
+				} else if v == nil {
+					st = selectedNote
 				}
 			}
 			c.put(top+2+j, col, st, pad(s.cell(i, v), s.widths[i], right))
@@ -307,10 +306,10 @@ func (s *recordsScreen) draw(a *app, c *canvas, top, height int) {
 		col += s.widths[i] + 2
 	}
 	if s.left > 0 {
-		c.put(top+1, 0, bold, "‹")
+		c.put(top+1, 0, keyCap, "‹")
 	}
 	if col-2 > c.w {
-		c.put(top+1, c.w-1, bold, "›")
+		c.put(top+1, c.w-1, keyCap, "›")
 	}
 }
 

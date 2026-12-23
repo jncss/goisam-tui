@@ -148,21 +148,17 @@ func (s *recordScreen) draw(a *app, c *canvas, top, height int) {
 	s.top = max(0, min(s.top, len(lines)-h))
 	for i, l := range lines[s.top:min(len(lines), s.top+h)] {
 		row := top + 1 + i
-		st := style(0)
+		st := label
 		if l.field == s.field {
-			st = reverse
+			st = selected
 		}
 		if l.first {
-			c.put(row, 2, st|bold, pad(shorten(clean(s.def.Fields[l.field].Name), name), name, false))
-			if ref := s.def.Fields[l.field].Ref; ref != "" && s.row[l.field] != nil {
-				l.text += "  → " + clean(ref)
-			}
+			c.put(row, 2, st, pad(shorten(clean(s.def.Fields[l.field].Name), name), name, false))
 		}
-		st = 0
-		if s.row[l.field] == nil {
-			st = dim
+		col := c.put(row, name+4, styleOf(s.row[l.field], s.times[l.field]), l.text)
+		if ref := s.def.Fields[l.field].Ref; l.first && ref != "" && s.row[l.field] != nil {
+			c.put(row, col, link, "  → "+clean(ref))
 		}
-		c.put(row, name+4, st, l.text)
 	}
 }
 

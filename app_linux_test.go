@@ -95,7 +95,7 @@ func TestEditRecord(t *testing.T) {
 	s.press("enter")
 	s.see("Rodoreda", "1908-10-10 00:00:00", "records: 3")
 	s.press("e")
-	s.see("Edit a record of authors", "Ctrl-S: save")
+	s.see("goisam › library.db › authors", "Edit a record of authors", "Ctrl-S: save")
 	s.press("ctrl-u", "pla", "ctrl-s")
 	s.see("There is already a record in authors.name with pla", "Edit a record") // the form is still open
 	s.press("ctrl-u", "Mercè", "tab", `""`, "ctrl-s")

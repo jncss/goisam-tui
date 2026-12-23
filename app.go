@@ -175,15 +175,15 @@ func (a *app) loadTop() error {
 	return a.busy(tr("Reading…"), true, func(ctx context.Context) error { return s.load(ctx, a) })
 }
 
-func (a *app) say(format string, args ...any) { a.msg, a.msgStyle = tr(format, args...), bold }
+func (a *app) say(format string, args ...any) { a.msg, a.msgStyle = tr(format, args...), success }
 
 // fail shows an error: in the message line, or in a screen if it is long.
 func (a *app) fail(err error) {
 	if errors.Is(err, errCancel) {
 		return
 	}
-	a.msg, a.msgStyle = explain(err), red|bold
-	if textWidth(a.msg) > a.t.w-2 {
+	a.msg, a.msgStyle = explain(err), failure
+	if textWidth(a.msg) > a.t.w-4 {
 		a.screens = append(a.screens, &textScreen{name: tr("Error"), lines: strings.Split(a.msg, "\n")})
 		a.msg = ""
 	}
@@ -196,14 +196,26 @@ func (a *app) draw() {
 	if h := a.bodyHeight(); a.t.h > 3 {
 		s.draw(a, c, 1, h)
 	}
-	c.put(a.t.h-2, 1, a.msgStyle, a.msg)
+	a.drawMessage(c)
 	a.drawHints(c, s.hints())
 	c.flush(a.t.out, a.prev)
 	a.prev = c
 }
 
+// drawMessage shows the message over the keys or, if there is none, a line.
+func (a *app) drawMessage(c *canvas) {
+	row := a.t.h - 2
+	switch {
+	case a.msg == "" && a.t.h > 3:
+		c.put(row, 1, frame, strings.Repeat("─", max(0, c.w-2)))
+	case a.msg != "":
+		mark := map[style]string{success: "✓ ", failure: "✗ ", question: "● "}[a.msgStyle]
+		c.put(row, 1, a.msgStyle, mark+a.msg)
+	}
+}
+
 func (a *app) drawTitle(c *canvas) {
-	c.fill(0, reverse)
+	c.fill(0, bar)
 	parts := []string{"goisam"}
 	if a.db != nil {
 		parts = append(parts, clean(filepath.Base(a.path)))
@@ -227,9 +239,15 @@ func (a *app) drawTitle(c *canvas) {
 		parts = parts[1:]
 		text = "… › " + strings.Join(parts, " › ")
 	}
-	c.put(0, 1, reverse|bold, shorten(text, room))
+	text = shorten(text, room)
+	c.put(0, 1, bar, text)
+	here := text
+	if i := strings.LastIndex(text, " › "); i >= 0 {
+		here = text[i+len(" › "):]
+	}
+	c.restyle(0, 1+textWidth(text)-textWidth(here), 1+textWidth(text), barHere)
 	if right != "" {
-		c.put(0, a.t.w-1-textWidth(right), reverse, right)
+		c.put(0, a.t.w-1-textWidth(right), barNote, right)
 	}
 }
 
@@ -244,8 +262,8 @@ func (a *app) drawHints(c *canvas, hs []hint) {
 		room -= length(h)
 	}
 	show := func(h hint) {
-		col = c.put(a.t.h-1, col, bold, keyName(h.key))
-		col = c.put(a.t.h-1, col, dim, " "+h.short) + 2
+		col = c.put(a.t.h-1, col, keyCap, keyName(h.key))
+		col = c.put(a.t.h-1, col, faint, " "+h.short) + 2
 	}
 	for _, h := range hs {
 		if h.short == "" || h.writes && !a.canWrite() {
@@ -312,7 +330,7 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 		if row := c.h - 2; row >= 0 {
 			c.lines[row] = make([]cell, c.w) // not that of a.prev
 			c.fill(row, 0)
-			c.put(row, 1, bold, what)
+			c.put(row, 1, question, "● "+what)
 		}
 		c.flush(a.t.out, a.prev)
 		a.prev = c
@@ -337,7 +355,7 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 
 // ask shows a question in the message line and waits for yes or no.
 func (a *app) ask(format string, args ...any) error {
-	a.msg, a.msgStyle = tr(format, args...)+" "+tr("(y/N)"), bold
+	a.msg, a.msgStyle = tr(format, args...)+" "+tr("(y/N)"), question
 	defer func() { a.msg = "" }()
 	for {
 		a.draw()
@@ -367,7 +385,7 @@ func (a *app) form(title, help string, build func(f *ginput.Form)) (map[string]s
 // showForm is form, but Esc cancels at once.
 func (a *app) showForm(title, help string, build func(f *ginput.Form)) (map[string]string, error) {
 	for a.t.reading { // the key would be taken from the form; not on Linux nor macOS
-		a.say("Press a key to go on")
+		a.msg, a.msgStyle = tr("Press a key to go on"), question
 		a.draw()
 		if ev := a.t.wait(nil); ev.err != nil {
 			return nil, ev.err
@@ -385,12 +403,15 @@ func (a *app) showForm(title, help string, build func(f *ginput.Form)) (map[stri
 		help = tr("Enter on the last field: accept")
 	}
 	f := ginput.NewForm().WithInput(in).WithOutput(a.t.out).WithMessages(formMessages()).WithEscCancel().
-		WithHeader(title).WithHeaderColor(ginput.ColorBold).
-		WithFooter(help + "  ·  " + tr("Tab ↑ ↓: other fields  ·  Esc: cancel")).WithFooterColor("\033[2m").
-		WithStatusColor(ginput.ColorYellow).WithOffsetX(1).WithLabelColor(ginput.ColorCyan)
+		WithHeader(title).WithHeaderColor(ginput.Color(heading.sgr())).
+		WithFooter(help + "  ·  " + tr("Tab ↑ ↓: other fields  ·  Esc: cancel")).WithFooterColor(ginput.Color(faint.sgr())).
+		WithStatusColor(ginput.Color(question.sgr())).WithOffsetX(1).WithLabelColor(ginput.Color(label.sgr()))
 	build(f)
 	a.prev = nil
-	fmt.Fprint(a.t.out, "\033[0m\033[2J\033[H\033[?25h")
+	c := newCanvas(a.t.w, a.t.h)
+	a.drawTitle(c)
+	c.flush(a.t.out, nil)
+	fmt.Fprint(a.t.out, "\033[3;1H\033[?25h")
 	defer fmt.Fprint(a.t.out, "\033[?25l")
 	values, err := f.Read()
 	if errors.Is(err, ginput.ErrInterrupt) || errors.Is(err, ginput.ErrEOF) {

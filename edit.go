@@ -159,7 +159,7 @@ func editRecord(a *app, table string, old, like []any) (pk []any, err error) {
 				} else if old == nil || !inKey(f) {
 					text += "  " + tr("(too long to edit it here)")
 				}
-				form.AddLabel(id, ginput.NewLabel(prompt, text).WithLabelColor(ginput.ColorCyan))
+				form.AddLabel(id, ginput.NewLabel(prompt, text).WithLabelColor(ginput.Color(label.sgr())))
 				continue
 			}
 			if f.Kind == goisam.Bool {

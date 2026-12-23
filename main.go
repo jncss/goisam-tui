@@ -17,6 +17,7 @@ func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
 func run(args []string, stderr io.Writer) int {
 	setLanguage(environmentLanguage())
+	colors = environmentColors(os.Getenv)
 	fs := flag.NewFlagSet("goisam-tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	readOnly := fs.Bool("ro", false, "")

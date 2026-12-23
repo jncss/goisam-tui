@@ -60,7 +60,7 @@ func (s *structureScreen) draw(a *app, c *canvas, top, height int) {
 		}
 		rows = append(rows, []string{clean(ix.Name), kind, keyText(ix.Fields)})
 	}
-	drawTable(c, &s.list, top+1, height-1, []string{tr("Name"), tr("Type"), tr("Details")}, nil, rows)
+	drawTable(c, &s.list, top+1, height-1, []column{{tr("Name"), false, strong}, {tr("Type"), false, number}, {tr("Details"), false, faint}}, rows)
 }
 
 func (s *structureScreen) notes(f goisam.Field) (notes []string) {

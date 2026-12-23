@@ -44,6 +44,24 @@ func format(v any, isTime bool) string {
 	return fmt.Sprint(v)
 }
 
+// styleOf returns the colour of a value.
+func styleOf(v any, isTime bool) style {
+	switch v.(type) {
+	case nil:
+		return faint
+	case int64, uint64, float64:
+		if isTime {
+			return date
+		}
+		return number
+	case bool:
+		return boolean
+	case []byte:
+		return rawBytes
+	}
+	return normal
+}
+
 func plain(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
 }

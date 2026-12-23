@@ -92,7 +92,7 @@ func (s *tablesScreen) draw(a *app, c *canvas, top, height int) {
 		rows = append(rows, []string{clean(t.name), t.records(), fmt.Sprint(len(t.def.Fields)), fmt.Sprint(len(t.def.Indexes)), strings.Join(key, ", ")})
 	}
 	drawTable(c, &s.list, top+1, height-1,
-		[]string{tr("Table"), tr("Records"), tr("Fields"), tr("Indexes"), tr("Key")}, []bool{false, true, true, true, false}, rows)
+		[]column{{tr("Table"), false, strong}, {tr("Records"), true, number}, {tr("Fields"), true, number}, {tr("Indexes"), true, number}, {tr("Key"), false, link}}, rows)
 }
 
 func (s *tablesScreen) key(a *app, k string) error {

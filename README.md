@@ -44,6 +44,9 @@ goisam-tui [-ro] [-lang en|ca] [file]
 | `-ro` | Open the file only for reading |
 | `-lang` | `en` or `ca`. By default, the language of the system if it is one of them |
 
+The colours are those that the terminal has, and can be read on a dark or a light background. With the
+variable [`NO_COLOR`](https://no-color.org) there are none.
+
 Without a file, it starts with a menu to open one, make a new one, convert an old one, dump one,
 load a dump or restore a backup.
 
