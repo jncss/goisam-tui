@@ -28,12 +28,14 @@ go install github.com/jncss/goisam-tui@latest
 
 ```
 goisam-tui [-ro] [-lang en|ca] [fitxer]
+goisam-tui -version
 ```
 
 | Opció | |
 |---|---|
 | `-ro` | Obre el fitxer només per llegir |
 | `-lang` | `en` o `ca`. Si no es diu, l'idioma del sistema si és un d'aquests, o l'anglès |
+| `-version` | Diu la versió de l'aplicació i la de goisam. També surten al primer menú, a l'ajuda i a la informació del fitxer |
 
 Els colors són els que té el terminal, i es llegeixen amb el fons fosc o clar. Amb la variable
 [`NO_COLOR`](https://no-color.org) no n'hi ha cap.

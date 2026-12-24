@@ -2,10 +2,12 @@ package main
 
 var catalan = map[string]string{
 	usage: `Ús: goisam-tui [-ro] [-lang en|ca] [fitxer]
+    goisam-tui -version
 
 Gestiona una base de dades goisam. Si no es dona cap fitxer, el demana.
-  -ro     l'obre només per llegir
-  -lang   idioma de l'aplicació (si no es diu, el del sistema)`,
+  -ro        l'obre només per llegir
+  -lang      idioma de l'aplicació (si no es diu, el del sistema)
+  -version   diu la versió de l'aplicació i la de goisam`,
 	"the languages are %s":          "els idiomes són %s",
 	"only one file can be opened":   "només es pot obrir un fitxer",
 	"this program needs a terminal": "aquest programa necessita un terminal",

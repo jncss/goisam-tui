@@ -13,15 +13,16 @@ import (
 	"syscall"
 )
 
-func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
+func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-func run(args []string, stderr io.Writer) int {
+func run(args []string, stdout, stderr io.Writer) int {
 	setLanguage(environmentLanguage())
 	colors = environmentColors(os.Getenv)
 	fs := flag.NewFlagSet("goisam-tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	readOnly := fs.Bool("ro", false, "")
 	lang := fs.String("lang", "", "")
+	version := fs.Bool("version", false, "")
 	err := fs.Parse(args)
 	if *lang != "" && !setLanguage(*lang) && err == nil {
 		err = errors.New(tr("the languages are %s", "en, ca"))
@@ -35,6 +36,10 @@ func run(args []string, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stderr, translate(usage))
 		return 2
+	}
+	if *version {
+		fmt.Fprintln(stdout, versionLine())
+		return 0
 	}
 
 	t, err := newTerminal()
@@ -61,7 +66,9 @@ func run(args []string, stderr io.Writer) int {
 }
 
 const usage = `Usage: goisam-tui [-ro] [-lang en|ca] [file]
+       goisam-tui -version
 
 Manages a goisam database. Without a file, it asks for it.
-  -ro     opens it only for reading
-  -lang   language of the application (by default, that of the system)`
+  -ro        opens it only for reading
+  -lang      language of the application (by default, that of the system)
+  -version   tells the version of the application and that of goisam`

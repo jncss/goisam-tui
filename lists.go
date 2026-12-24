@@ -225,6 +225,7 @@ func helpScreen(s screen) *textScreen {
 	if _, ok := s.(*recordsScreen); ok {
 		t.lines, t.notes = append(t.lines, "", tr("Dates are in UTC. The fields that the file marks as dates, or whose values all look like dates, are shown so, and t changes it.")), 1
 	}
+	t.lines, t.notes = append(t.lines, "", versionLine()), t.notes+2
 	return t
 }
 

@@ -38,6 +38,9 @@ func (s *welcomeScreen) items() []menuItem {
 
 func (s *welcomeScreen) draw(a *app, c *canvas, top, height int) {
 	drawMenu(a, c, &s.list, top, height, tr("Manager of goisam databases"), s.items())
+	if row := len(s.items()) + 4; row < height { // below the frame
+		c.put(top+row, 3, faint, versionLine())
+	}
 }
 
 func (s *welcomeScreen) key(a *app, k string) error {
@@ -137,12 +140,17 @@ func showInfo(a *app) error {
 		size = byteSize(fi.Size())
 	}
 	free := int64(st.FreePages+st.PendingPages) * int64(st.PageSize)
-	return a.push(&textScreen{name: tr("Information"), heads: textWidth(tr("File:          %s", "")), headSt: label, lines: []string{
+	mine, lib := versions()
+	heads := textWidth(tr("File:          %s", ""))
+	return a.push(&textScreen{name: tr("Information"), heads: heads, headSt: label, lines: []string{
 		tr("File:          %s", clean(a.path)),
 		tr("Size:          %s", size),
 		tr("Free inside:   %s", byteSize(free)),
 		tr("Pages:         %d of %d bytes", st.NumPages, st.PageSize),
 		tr("Format:        version %d", st.Format),
+		"",
+		pad("goisam-tui:", heads, false) + mine,
+		pad("goisam:", heads, false) + lib,
 	}})
 }
 

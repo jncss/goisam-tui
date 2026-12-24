@@ -28,12 +28,14 @@ go install github.com/jncss/goisam-tui@latest
 
 ```
 goisam-tui [-ro] [-lang en|ca] [file]
+goisam-tui -version
 ```
 
 | Option | |
 |---|---|
 | `-ro` | Open the file only for reading |
 | `-lang` | `en` or `ca`. By default, the language of the system if it is one of them |
+| `-version` | Tell the version of the application and that of goisam. They are also in the first menu, in the help and in the information of the file |
 
 The colours are those that the terminal has, and can be read on a dark or a light background. With the
 variable [`NO_COLOR`](https://no-color.org) there are none.
