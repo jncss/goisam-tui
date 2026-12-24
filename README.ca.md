@@ -84,8 +84,8 @@ A l'estructura, `a` afegeix un camp, `i` un índex, `n` canvia el nom, `d` esbor
   registre des que es va mostrar, no se sobreescriu ni s'esborra.
 - **No es pot desfer res.** Per buidar o esborrar una taula, o esborrar un camp, cal escriure'n el nom.
 - **No es crida `Validate`**: aquí no se saben les regles que un programa té a les estructures de Go.
-- **Les dates** són en UTC. goisam les desa com a `int64`: els camps que només tenen valors que
-  semblen dates es mostren com a dates.
+- **Les dates** són en UTC. goisam les desa com a `int64`, i des de la 0.18 el fitxer marca quins camps
+  són dates. Els que no tenen la marca es mostren com a dates si tots els seus valors ho semblen.
 - **NULL i textos buits.** En un camp que pot ser NULL, no posar-hi res és NULL i `""` és un text buit.
 - **Els textos amb salts de línia** o altres caràcters de control s'editen amb `\n` i similars.
 - La clau primària d'un registre no es pot editar: feu-ne una còpia i esborreu l'antic.

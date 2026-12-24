@@ -84,8 +84,8 @@ In the structure, `a` adds a field, `i` an index, `n` renames, `d` deletes and `
   since it was shown, it is not overwritten or deleted.
 - **There is no undo.** To empty or delete a table, or delete a field, its name has to be typed.
 - **`Validate` is not called**: the rules that a program has in its Go structs are not known here.
-- **Dates** are in UTC. goisam stores them as `int64`: the fields whose values all look like
-  dates are shown as dates.
+- **Dates** are in UTC. goisam stores them as `int64`, and since 0.18 the file marks which fields are
+  dates. Those without the mark are shown as dates if all their values look like one.
 - **NULL and empty texts.** In a field that can be NULL, nothing at all is NULL and `""` is an empty text.
 - **Texts with line breaks** or other control characters are edited with `\n` and the like.
 - The primary key of a record cannot be edited: make a copy and delete the old one.

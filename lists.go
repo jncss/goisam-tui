@@ -223,7 +223,7 @@ func helpScreen(s screen) *textScreen {
 		t.lines = append(t.lines, pad(keyName(h.key), w, false)+"   "+h.long)
 	}
 	if _, ok := s.(*recordsScreen); ok {
-		t.lines, t.notes = append(t.lines, "", tr("Dates are in UTC. goisam stores them as int64: the fields whose values all look like dates are shown so, and t changes it.")), 1
+		t.lines, t.notes = append(t.lines, "", tr("Dates are in UTC. The fields that the file marks as dates, or whose values all look like dates, are shown so, and t changes it.")), 1
 	}
 	return t
 }

@@ -159,8 +159,8 @@ func (s *tablesScreen) create(a *app) error {
 		for _, k := range kinds[:3] {
 			kind.WithOption(kindName(k), kindName(k))
 		}
-		f.Add("name", ginput.New(goisamNameLen).WithPrompt(tr("Name of the table: ")))
-		f.Add("key", ginput.New(goisamNameLen).WithPrompt(tr("Field of the key: ")).WithDefault("id"))
+		f.Add("name", ginput.New(goisam.MaxName).WithPrompt(tr("Name of the table: ")))
+		f.Add("key", ginput.New(goisam.MaxName).WithPrompt(tr("Field of the key: ")).WithDefault("id"))
 		f.AddSelect("kind", kind)
 		f.WithRules("name", ginput.Required()).WithRules("key", ginput.Required())
 		f.OnSubmit(func(v map[string]string) error {
@@ -185,9 +185,6 @@ func (s *tablesScreen) create(a *app) error {
 	}
 	return a.push(&structureScreen{table: name})
 }
-
-// goisamNameLen is the maximum length of a name.
-const goisamNameLen = 64
 
 // keepOpen makes a form show an error without closing, so that what has been
 // written is not lost. field is where the cursor goes.
@@ -219,7 +216,7 @@ func (s *tablesScreen) rename(a *app, old string) error {
 // askName asks for a new name for something, until do accepts it.
 func (a *app) askName(title, old string, do func(name string) error) error {
 	_, err := a.form(title, "", func(f *ginput.Form) {
-		f.Add("name", ginput.New(goisamNameLen).WithPrompt(tr("New name: ")).WithDefault(clean(old)))
+		f.Add("name", ginput.New(goisam.MaxName).WithPrompt(tr("New name: ")).WithDefault(clean(old)))
 		f.WithRules("name", ginput.Required())
 		f.OnSubmit(func(v map[string]string) error {
 			if v["name"] == clean(old) {

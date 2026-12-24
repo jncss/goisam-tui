@@ -73,7 +73,7 @@ func (s *recordScreen) load(ctx context.Context, a *app) error {
 		}
 		times := a.times[s.table]
 		if len(times) != len(def.Fields) {
-			if times, err = guessTimes(t, def); err != nil {
+			if times, err = timeFields(t, def); err != nil {
 				return err
 			}
 			a.times[s.table] = times

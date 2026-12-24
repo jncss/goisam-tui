@@ -90,17 +90,19 @@ func TestParseKey(t *testing.T) {
 	}
 }
 
-func TestGuessTimes(t *testing.T) {
+func TestTimeFields(t *testing.T) {
 	const date = int64(1767225600000000)
 	def := goisam.Def{Name: "items", Key: []goisam.KeyField{{Name: "id"}}, Fields: []goisam.Field{
 		{Name: "id", Kind: goisam.Int64, Serial: true}, {Name: "date", Kind: goisam.Int64, Nullable: true},
-		{Name: "mixed", Kind: goisam.Int64}, {Name: "empty", Kind: goisam.Int64, Nullable: true}, {Name: "text", Kind: goisam.String}}}
-	a := memoryApp(t, 20, def, []any{nil, nil, date, nil, "x"}, []any{nil, date, 7, nil, "x"}, []any{nil, zeroTime, date, nil, "x"})
+		{Name: "mixed", Kind: goisam.Int64}, {Name: "empty", Kind: goisam.Int64, Nullable: true}, {Name: "text", Kind: goisam.String},
+		// The file tells that these are dates, whatever their values.
+		{Name: "marked", Kind: goisam.Int64, Time: true}, {Name: "marked empty", Kind: goisam.Int64, Nullable: true, Time: true}}}
+	a := memoryApp(t, 20, def, []any{nil, nil, date, nil, "x", 7, nil}, []any{nil, date, 7, nil, "x", date, nil}, []any{nil, zeroTime, date, nil, "x", 0, nil})
 	s := newRecordsScreen(view{table: "items"})
 	if err := a.push(s); err != nil {
 		t.Fatal(err)
 	}
-	if want := []bool{false, true, false, false, false}; !slices.Equal(s.times, want) {
+	if want := []bool{false, true, false, false, false, true, true}; !slices.Equal(s.times, want) {
 		t.Errorf("dates: %v, want %v", s.times, want)
 	}
 }

@@ -141,7 +141,7 @@ Gestiona una base de dades goisam. Si no es dona cap fitxer, el demana.
 	"Delete the record %s, and those of other tables that belong to it?": "Esborrar el registre %s, i els d'altres taules que en depenen?",
 	"No table refers to this one":                                        "Cap taula es refereix a aquesta",
 	"Records that refer to %s":                                           "Registres que es refereixen a %s",
-	"Dates are in UTC. goisam stores them as int64: the fields whose values all look like dates are shown so, and t changes it.": "Les dates són en UTC. goisam les desa com a int64: els camps que només tenen valors que semblen dates es mostren així, i la tecla t ho canvia.",
+	"Dates are in UTC. The fields that the file marks as dates, or whose values all look like dates, are shown so, and t changes it.": "Les dates són en UTC. Els camps que el fitxer marca com a dates, o que només tenen valors que semblen dates, es mostren així, i la tecla t ho canvia.",
 	"… (%d bytes)": "… (%d bytes)",
 
 	// Filters

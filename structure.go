@@ -170,7 +170,7 @@ func (s *structureScreen) addField(a *app) error {
 		for _, k := range kinds {
 			kind.WithOption(kindName(k), kindName(k))
 		}
-		f.Add("name", ginput.New(goisamNameLen).WithPrompt(tr("Name: "))).WithRules("name", ginput.Required())
+		f.Add("name", ginput.New(goisam.MaxName).WithPrompt(tr("Name: "))).WithRules("name", ginput.Required())
 		f.AddSelect("kind", kind.WithDefault(kindName(goisam.String)))
 		f.AddBool("null", ginput.NewBool().WithPrompt(tr("Can be NULL: ")))
 		f.Add("value", ginput.New(1000).WithPrompt(tr("Value: ")))
@@ -222,7 +222,7 @@ func (s *structureScreen) addIndex(a *app, selected *goisam.Field) error {
 	_, err := a.form(title, "", func(f *ginput.Form) {
 		f.Add("fields", ginput.New(500).WithPrompt(tr("Fields: ")).WithDefault(first)).WithRules("fields", ginput.Required())
 		f.AddBool("unique", ginput.NewBool().WithPrompt(tr("Without repeated values: ")))
-		f.Add("name", ginput.New(goisamNameLen).WithPrompt(tr("Name of the index: ")))
+		f.Add("name", ginput.New(goisam.MaxName).WithPrompt(tr("Name of the index: ")))
 		f.OnEnter("name", func(_ string, v map[string]string) {
 			if v["name"] != "" {
 				return
