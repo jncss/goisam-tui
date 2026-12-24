@@ -282,7 +282,7 @@ func compare(a, b any) int {
 
 // timeFields tells which fields of a table are dates: goisam stores a time.Time as
 // an int64. If the definition does not say so, because it is from before
-// Field.Time or no Go struct made the field, it is guessed from some records.
+// Field.Time or nobody has marked the field, it is guessed from some records.
 func timeFields(t *goisam.Table, d goisam.Def) ([]bool, error) {
 	const sample = 200
 	seen, other := make([]bool, len(d.Fields)), make([]bool, len(d.Fields))

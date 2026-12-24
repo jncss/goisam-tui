@@ -28,6 +28,7 @@ func (s *structureScreen) hints() []hint {
 		{key: "n", short: tr("rename"), long: tr("change the name of the field or index"), writes: true},
 		{key: "d", short: tr("delete"), long: tr("delete the field or index"), writes: true},
 		{key: "l", short: tr("reference"), long: tr("make the field refer to another table, or stop it"), writes: true},
+		{key: "t", short: tr("date"), long: tr("mark the int64 field as a date, or stop it"), writes: true},
 	}
 }
 
@@ -73,6 +74,9 @@ func (s *structureScreen) notes(f goisam.Field) (notes []string) {
 			note += " desc"
 		}
 		notes = append(notes, note)
+	}
+	if f.Time {
+		notes = append(notes, tr("date"))
 	}
 	if f.Serial {
 		notes = append(notes, tr("numbered by itself (last: %d)", s.serial))
@@ -121,8 +125,27 @@ func (s *structureScreen) key(a *app, k string) error {
 			return errors.New(tr("Only a field can refer to a table"))
 		}
 		return s.reference(a, *field)
+	case "t":
+		if field == nil || field.Kind != goisam.Int64 {
+			return errors.New(tr("Only the int64 fields can be dates"))
+		}
+		if field.Serial {
+			return errors.New(tr("A field that is numbered by itself cannot be a date"))
+		}
+		return s.toggleDate(a, *field)
 	}
 	return nil
+}
+
+// toggleDate changes what the file says of a field. The values do not change.
+func (s *structureScreen) toggleDate(a *app, field goisam.Field) error {
+	if err := s.change(a, func(t *goisam.Table) error { return t.SetTime(field.Name, !field.Time) }); err != nil {
+		return err
+	}
+	if field.Time {
+		return s.changed(a, field.Name, "No longer marked as a date: %s", clean(field.Name))
+	}
+	return s.changed(a, field.Name, "Marked as a date: %s", clean(field.Name))
 }
 
 // change does something with the table. In a form, it is called without showing

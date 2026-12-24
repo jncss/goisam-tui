@@ -72,7 +72,8 @@ If something has changed, it asks for a second `Esc` before discarding it.
 
 In a record, `Enter` on a reference shows the other record, and `←` `→` the previous and next one.
 
-In the structure, `a` adds a field, `i` an index, `n` renames, `d` deletes and `l` sets a reference.
+In the structure, `a` adds a field, `i` an index, `n` renames, `d` deletes, `l` sets a reference and `t`
+marks an `int64` field as a date, or removes the mark.
 
 ## Good to know
 
@@ -85,7 +86,10 @@ In the structure, `a` adds a field, `i` an index, `n` renames, `d` deletes and `
 - **There is no undo.** To empty or delete a table, or delete a field, its name has to be typed.
 - **`Validate` is not called**: the rules that a program has in its Go structs are not known here.
 - **Dates** are in UTC. goisam stores them as `int64`, and since 0.18 the file marks which fields are
-  dates. Those without the mark are shown as dates if all their values look like one.
+  dates. Those without the mark are shown as dates if all their values look like one. In the structure,
+  `t` changes the mark, which other programs also see; in the records, only how they are shown. If a Go
+  program opens the table with a struct, the mark goes back to what the struct says.
+- **The long operations** can be stopped with `Esc`. Those that make a file leave none halfway.
 - **NULL and empty texts.** In a field that can be NULL, nothing at all is NULL and `""` is an empty text.
 - **Texts with line breaks** or other control characters are edited with `\n` and the like.
 - The primary key of a record cannot be edited: make a copy and delete the old one.

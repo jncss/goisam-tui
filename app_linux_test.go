@@ -658,6 +658,123 @@ func TestBusy(t *testing.T) {
 	s.ended()
 }
 
+// The operations with the whole file can be stopped, and then they leave nothing.
+func TestStopFileOperations(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		what string
+		keys []string // from the file menu
+	}{
+		{"Checking…", []string{"down", "enter"}},
+		{"Making the backup…", []string{"down", "down", "enter", "enter", "enter"}},
+		{"Compacting…", []string{"down", "down", "down", "enter", "made.db", "enter"}},
+		{"Converting…", []string{"end", "up", "up", "up", "enter", "old.db", "enter", "ctrl-u", "made.db", "enter"}},
+		{"Restoring…", []string{"end", "up", "up", "enter", "copy.db", "enter", "made.db", "enter"}},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			t.Parallel()
+			path := newLibrary(t)
+			dir := filepath.Dir(path)
+			if err := os.Rename(oldFile(t, 3), filepath.Join(dir, "old.db")); err != nil {
+				t.Fatal(err)
+			}
+			db, _ := openLibrary(t, path)
+			if err := errors.Join(db.CopyTo(filepath.Join(dir, "copy.db")), db.Close()); err != nil {
+				t.Fatal(err)
+			}
+			// The operation begins when it is already stopped; the other ones are quick.
+			a := &app{busyDelay: 500 * time.Millisecond, busyStart: func(ctx context.Context, what string) {
+				if what == c.what {
+					<-ctx.Done()
+				}
+			}}
+			s := startFunc(t, a, func() error { return a.run(path) })
+			s.see("authors")
+			s.press("m")
+			s.see("Compact")
+			s.press(c.keys...)
+			s.see(c.what + "  (Esc to stop)")
+			s.press("esc")
+			s.see("✗ Stopped", "Compact") // the menu is still there
+			s.quit()
+			files, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range files {
+				if n := f.Name(); n != "library.db" && n != "library.db-readers" && n != "old.db" && n != "copy.db" {
+					t.Errorf("it has left %s", n)
+				}
+			}
+		})
+	}
+}
+
+// A field can be marked as a date, which stays in the file.
+func TestMarkDate(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "things.db")
+	def := goisam.Def{Name: "things", Key: []goisam.KeyField{{Name: "id"}}, Fields: []goisam.Field{
+		{Name: "id", Kind: goisam.Int64, Serial: true}, {Name: "at", Kind: goisam.Int64}, {Name: "text", Kind: goisam.String}}}
+	open := func(create bool) (marked bool) {
+		t.Helper()
+		db, err := goisam.Open(path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		err = db.Update(func(tx *goisam.Tx) error {
+			if create {
+				table, err := tx.CreateTable(def)
+				if err != nil {
+					return err
+				}
+				return table.Insert(nil, int64(7_000_000), "x")
+			}
+			table, err := tx.Table("things")
+			if err != nil {
+				return err
+			}
+			d, err := table.Def()
+			marked = err == nil && d.Fields[1].Time
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return marked
+	}
+	open(true)
+	s := start(t, &app{}, path)
+	s.see("things")
+	s.press("enter")
+	s.see("7000000")
+	s.press("esc", "s")
+	s.see("numbered by itself")
+	s.press("t")
+	s.see("A field that is numbered by itself cannot be a date")
+	s.press("end", "t")
+	s.see("Only the int64 fields can be dates")
+	s.press("up", "t")
+	s.see("Marked as a date: at")
+	s.press("esc", "enter")
+	s.see("1970-01-01 00:00:07", "!7000000")
+	s.quit()
+	if !open(false) {
+		t.Error("the file does not have the mark")
+	}
+	s = start(t, &app{}, path)
+	s.see("things")
+	s.press("s", "down", "t")
+	s.see("No longer marked as a date: at")
+	s.press("esc", "enter")
+	s.see("7000000")
+	s.quit()
+	if open(false) {
+		t.Error("the file still has the mark")
+	}
+}
+
 // A form that is shown after a long operation must not lose the first key that is
 // written in it. Where the system cannot tell whether there is a key without
 // reading it, another one has to be pressed before.

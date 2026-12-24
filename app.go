@@ -56,7 +56,8 @@ type app struct {
 
 	times map[string][]bool // by table: which fields are shown as dates
 
-	busyDelay time.Duration // if it is not 0, instead of the constant
+	busyDelay time.Duration                          // if it is not 0, instead of the constant
+	busyStart func(ctx context.Context, what string) // for the tests: called before each operation
 }
 
 func (a *app) canWrite() bool { return a.db != nil && !a.fileRO }
@@ -308,6 +309,9 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 	go func() {
 		defer close(done)
 		defer func() { panicked = recover() }() // so that it happens with the terminal restored
+		if a.busyStart != nil {
+			a.busyStart(ctx, what)
+		}
 		err = f(ctx)
 	}()
 	delay := busyDelay
@@ -317,8 +321,9 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 	select {
 	case <-done:
 	case <-time.After(delay):
+		text := "● " + what
 		if stoppable {
-			what += "  " + tr("(Esc to stop)")
+			text += "  " + tr("(Esc to stop)")
 		}
 		// The screen itself cannot be drawn: f may be changing it.
 		c := newCanvas(a.t.w, a.t.h)
@@ -330,7 +335,7 @@ func (a *app) busy(what string, stoppable bool, f func(ctx context.Context) erro
 		if row := c.h - 2; row >= 0 {
 			c.lines[row] = make([]cell, c.w) // not that of a.prev
 			c.fill(row, 0)
-			c.put(row, 1, question, "● "+what)
+			c.put(row, 1, question, text)
 		}
 		c.flush(a.t.out, a.prev)
 		a.prev = c

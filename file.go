@@ -119,7 +119,7 @@ func askRestore(a *app) error {
 	if err != nil {
 		return err
 	}
-	err = a.busy(tr("Restoring…"), false, func(context.Context) error { return goisam.Restore(v["backup"], v["file"]) })
+	err = a.busy(tr("Restoring…"), true, func(ctx context.Context) error { return goisam.RestoreContext(ctx, v["backup"], v["file"]) })
 	if err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func byteSize(n int64) string {
 }
 
 func checkFile(a *app) error {
-	if err := a.busy(tr("Checking…"), false, func(context.Context) error { return a.db.Check() }); err != nil {
+	if err := a.busy(tr("Checking…"), true, a.db.CheckContext); err != nil {
 		return err
 	}
 	a.say("The file is correct")
@@ -182,8 +182,8 @@ func askBackup(a *app) error {
 	}
 	keep, _ := strconv.Atoi(v["keep"]) // only digits; empty is 0, all
 	var path string
-	err = a.busy(tr("Making the backup…"), false, func(context.Context) (err error) {
-		path, err = a.db.Backup(v["dir"], &goisam.BackupOptions{Keep: keep})
+	err = a.busy(tr("Making the backup…"), true, func(ctx context.Context) (err error) {
+		path, err = a.db.BackupContext(ctx, v["dir"], &goisam.BackupOptions{Keep: keep})
 		return err
 	})
 	if err != nil && path != "" {
@@ -204,18 +204,10 @@ func askCompact(a *app) error {
 		return err
 	}
 	var before, after goisam.Stats
-	err = a.busy(tr("Compacting…"), false, func(context.Context) error {
-		if err := a.db.CopyTo(v["file"]); err != nil {
-			return err
-		}
-		// If the original had something wrong, so does the copy.
-		db, err := goisam.Open(v["file"], &goisam.Options{ReadOnly: true})
-		if err != nil {
-			return err
-		}
-		defer db.Close()
-		before, after = a.db.Stats(), db.Stats()
-		return db.Check()
+	err = a.busy(tr("Compacting…"), true, func(ctx context.Context) (err error) {
+		before = a.db.Stats()
+		after, err = compact(ctx, a.db, v["file"])
+		return err
 	})
 	if err != nil {
 		return err
@@ -223,6 +215,26 @@ func askCompact(a *app) error {
 	size := func(s goisam.Stats) string { return byteSize(int64(s.NumPages) * int64(s.PageSize)) }
 	a.say("Compacted and checked: from %s to %s", size(before), size(after))
 	return nil
+}
+
+// compact copies a database to a new file, which it checks. If it is stopped, it
+// leaves none.
+func compact(ctx context.Context, db *goisam.DB, path string) (goisam.Stats, error) {
+	if err := db.CopyToContext(ctx, path); err != nil {
+		return goisam.Stats{}, err
+	}
+	// If the original had something wrong, so does the copy.
+	made, err := goisam.Open(path, &goisam.Options{ReadOnly: true})
+	if err != nil {
+		return goisam.Stats{}, err
+	}
+	st := made.Stats()
+	err = made.CheckContext(ctx)
+	made.Close()
+	if err != nil && ctx.Err() != nil { // it is not known whether it is correct
+		os.Remove(path)
+	}
+	return st, err
 }
 
 // The readers and writers with a context stop when it does.
@@ -415,7 +427,7 @@ func (a *app) convert(from string) error {
 		return err
 	}
 	// Upgrade checks the new file before giving it its name.
-	err = a.busy(tr("Converting…"), false, func(context.Context) error { return goisam.Upgrade(from, v["file"]) })
+	err = a.busy(tr("Converting…"), true, func(ctx context.Context) error { return goisam.UpgradeContext(ctx, from, v["file"]) })
 	if err != nil {
 		return err
 	}

@@ -72,7 +72,8 @@ Si hi ha canvis, demana un segon `Esc` abans de descartar-los.
 
 En un registre, `Retorn` sobre una referència mostra l'altre registre, i `←` `→` l'anterior i el següent.
 
-A l'estructura, `a` afegeix un camp, `i` un índex, `n` canvia el nom, `d` esborra i `l` posa una referència.
+A l'estructura, `a` afegeix un camp, `i` un índex, `n` canvia el nom, `d` esborra, `l` posa una
+referència i `t` marca un camp `int64` com a data, o en treu la marca.
 
 ## Val la pena saber-ho
 
@@ -85,7 +86,10 @@ A l'estructura, `a` afegeix un camp, `i` un índex, `n` canvia el nom, `d` esbor
 - **No es pot desfer res.** Per buidar o esborrar una taula, o esborrar un camp, cal escriure'n el nom.
 - **No es crida `Validate`**: aquí no se saben les regles que un programa té a les estructures de Go.
 - **Les dates** són en UTC. goisam les desa com a `int64`, i des de la 0.18 el fitxer marca quins camps
-  són dates. Els que no tenen la marca es mostren com a dates si tots els seus valors ho semblen.
+  són dates. Els que no tenen la marca es mostren com a dates si tots els seus valors ho semblen. A
+  l'estructura, `t` canvia la marca, que també veuen els altres programes; als registres, només com es
+  mostren. Si un programa Go obre la taula amb una estructura, la marca torna a ser la que aquesta diu.
+- **Les operacions llargues** es poden aturar amb `Esc`. Les que fan un fitxer no en deixen cap a mitges.
 - **NULL i textos buits.** En un camp que pot ser NULL, no posar-hi res és NULL i `""` és un text buit.
 - **Els textos amb salts de línia** o altres caràcters de control s'editen amb `\n` i similars.
 - La clau primària d'un registre no es pot editar: feu-ne una còpia i esborreu l'antic.
